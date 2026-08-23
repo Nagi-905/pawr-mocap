@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 560" width="860" height="560" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="860" height="560" fill="#ffffff"/>
+  <text x="430" y="30" text-anchor="middle" font-size="17" font-weight="600" fill="#1a1a1a">data format — from IMU sample to SD file</text>
+
+  <!-- ==== 1. slave packet ==== -->
+  <text x="40" y="66" font-size="13" font-weight="600" fill="#04342c">1. slave response packet — 64 B, sent once per 10 ms in the slave's own slot</text>
+  <g>
+    <rect x="40" y="78" width="60" height="44" rx="4" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.1"/>
+    <text x="70" y="96" text-anchor="middle" font-size="10" fill="#04342c">event</text>
+    <text x="70" y="109" text-anchor="middle" font-size="10" fill="#04342c">counter</text>
+    <text x="70" y="134" text-anchor="middle" font-size="9" fill="#0f6e56">2 B</text>
+
+    <rect x="104" y="78" width="52" height="44" rx="4" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.1"/>
+    <text x="130" y="102" text-anchor="middle" font-size="10" fill="#04342c">node id</text>
+    <text x="130" y="134" text-anchor="middle" font-size="9" fill="#0f6e56">1 B</text>
+
+    <rect x="160" y="78" width="52" height="44" rx="4" fill="#e1f5ee" stroke="#0f6e56" stroke-width="1.1"/>
+    <text x="186" y="102" text-anchor="middle" font-size="10" fill="#04342c">flags</text>
+    <text x="186" y="134" text-anchor="middle" font-size="9" fill="#0f6e56">1 B</text>
+
+    <rect x="216" y="78" width="604" height="44" rx="4" fill="#9fe1cb" stroke="#0f6e56" stroke-width="1.1"/>
+    <text x="518" y="97" text-anchor="middle" font-size="11" font-weight="600" fill="#04342c">IMU samples x 5   (one every 2 ms)</text>
+    <text x="518" y="113" text-anchor="middle" font-size="10" fill="#04342c">each 12 B = gx gy gz ax ay az (int16 LE)</text>
+    <text x="518" y="134" text-anchor="middle" font-size="9" fill="#0f6e56">60 B</text>
+  </g>
+  <text x="40" y="152" font-size="10" fill="#5f5e5a">flags: bit0 buffer overflow / bit1 IMU error / bit2 SPI error / bit3 sync lost / bit4-5 battery level</text>
+
+  <!-- arrow -->
+  <line x1="430" y1="164" x2="430" y2="186" stroke="#534ab7" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="446" y="180" font-size="10" fill="#534ab7">master collects all slots of the same event</text>
+
+  <!-- ==== 2. master event ==== -->
+  <text x="40" y="210" font-size="13" font-weight="600" fill="#26215c">2. master event record — 396 B, one per 10 ms, written to microSD</text>
+  <g>
+    <rect x="40" y="222" width="150" height="52" rx="4" fill="#cecbf6" stroke="#534ab7" stroke-width="1.1"/>
+    <text x="115" y="243" text-anchor="middle" font-size="11" font-weight="600" fill="#26215c">header</text>
+    <text x="115" y="259" text-anchor="middle" font-size="10" fill="#26215c">12 B</text>
+
+    <rect x="194" y="222" width="626" height="52" rx="4" fill="#eeedfe" stroke="#534ab7" stroke-width="1.1"/>
+    <text x="507" y="243" text-anchor="middle" font-size="11" font-weight="600" fill="#26215c">node data x 6 slots   (64 B each = 384 B)</text>
+    <text x="507" y="260" text-anchor="middle" font-size="10" fill="#534ab7">slot that did not answer: flags = 0xFF, samples = INT16_MIN</text>
+  </g>
+
+  <!-- header detail -->
+  <text x="40" y="300" font-size="11" font-weight="600" fill="#26215c">header (12 B)</text>
+  <g>
+    <rect x="40" y="308" width="120" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="100" y="326" text-anchor="middle" font-size="10" fill="#26215c">event counter</text>
+    <text x="100" y="341" text-anchor="middle" font-size="9" fill="#534ab7">2 B — 0,1,2,... from start</text>
+
+    <rect x="164" y="308" width="150" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="239" y="326" text-anchor="middle" font-size="10" fill="#26215c">master timestamp</text>
+    <text x="239" y="341" text-anchor="middle" font-size="9" fill="#534ab7">8 B us — 0 at start</text>
+
+    <rect x="318" y="308" width="150" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="393" y="326" text-anchor="middle" font-size="10" fill="#26215c">received bitmap</text>
+    <text x="393" y="341" text-anchor="middle" font-size="9" fill="#534ab7">2 B — bit N = slot N ok</text>
+  </g>
+
+  <!-- node data detail -->
+  <text x="500" y="300" font-size="11" font-weight="600" fill="#26215c">node data (64 B, per slot)</text>
+  <g>
+    <rect x="500" y="308" width="60" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="530" y="330" text-anchor="middle" font-size="10" fill="#26215c">node id</text>
+    <text x="530" y="345" text-anchor="middle" font-size="9" fill="#534ab7">1 B</text>
+
+    <rect x="564" y="308" width="56" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="592" y="330" text-anchor="middle" font-size="10" fill="#26215c">flags</text>
+    <text x="592" y="345" text-anchor="middle" font-size="9" fill="#534ab7">1 B</text>
+
+    <rect x="624" y="308" width="130" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="689" y="330" text-anchor="middle" font-size="10" fill="#26215c">samples x 5</text>
+    <text x="689" y="345" text-anchor="middle" font-size="9" fill="#534ab7">60 B</text>
+
+    <rect x="758" y="308" width="62" height="46" rx="4" fill="#f7f7f5" stroke="#534ab7" stroke-width="1"/>
+    <text x="789" y="330" text-anchor="middle" font-size="10" fill="#26215c">reserved</text>
+    <text x="789" y="345" text-anchor="middle" font-size="9" fill="#534ab7">2 B</text>
+  </g>
+
+  <!-- arrow -->
+  <line x1="430" y1="366" x2="430" y2="388" stroke="#854f0b" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <!-- ==== 3. file ==== -->
+  <text x="40" y="412" font-size="13" font-weight="600" fill="#412402">3. file — event_%04u.bin, one file per recording session</text>
+  <rect x="40" y="424" width="780" height="52" rx="5" fill="#faeeda" stroke="#854f0b" stroke-width="1.2"/>
+  <g font-size="10" fill="#412402">
+    <line x1="170" y1="424" x2="170" y2="476" stroke="#854f0b" stroke-width="0.9"/>
+    <line x1="300" y1="424" x2="300" y2="476" stroke="#854f0b" stroke-width="0.9"/>
+    <line x1="430" y1="424" x2="430" y2="476" stroke="#854f0b" stroke-width="0.9"/>
+    <line x1="560" y1="424" x2="560" y2="476" stroke="#854f0b" stroke-width="0.9"/>
+    <line x1="690" y1="424" x2="690" y2="476" stroke="#854f0b" stroke-width="0.9"/>
+    <text x="105" y="446" text-anchor="middle">event 0</text>
+    <text x="235" y="446" text-anchor="middle">event 1</text>
+    <text x="365" y="446" text-anchor="middle">event 2</text>
+    <text x="495" y="446" text-anchor="middle">event 3</text>
+    <text x="625" y="446" text-anchor="middle">...</text>
+    <text x="755" y="446" text-anchor="middle">event N</text>
+    <text x="430" y="466" text-anchor="middle" font-size="10" fill="#854f0b">396 B each, no header, no padding — file size is always a multiple of 396</text>
+  </g>
+
+  <!-- notes -->
+  <rect x="40" y="492" width="780" height="52" rx="6" fill="#f7f7f5" stroke="#b4b2a9" stroke-width="0.9"/>
+  <text x="56" y="512" font-size="10.5" fill="#444441">time of one sample = event_counter x 10 ms + sample_index x 2 ms   (the counter is the reliable clock)</text>
+  <text x="56" y="530" font-size="10.5" fill="#444441">a lost event leaves a gap in the counter; the first event or two of a file are warm-up and should be skipped</text>
+</svg>

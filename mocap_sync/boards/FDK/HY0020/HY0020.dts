@@ -1,0 +1,126 @@
+/dts-v1/;
+
+#include <nordic/nrf52832_ciaa.dtsi>
+#include "HY0020-pinctrl.dtsi"
+
+/ {
+	model = "FDK BLE module";
+	compatible = "FDK,HY0020";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &slot0_partition;
+
+		zephyr,console = &uart0; // デバッグ用
+	};
+
+	aliases {
+                led0 = &led_sync;
+                led1 = &led_rec;
+                pwm-buzzer0 = &buzzer_pwm;
+        };
+
+        leds {
+                compatible = "gpio-leds";
+                led_sync: led_0 {
+                        gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>;
+                        label = "PAwR sync LED";
+                };
+                led_rec: led_1 {
+                        gpios = <&gpio0 16 GPIO_ACTIVE_HIGH>;
+                        label = "Recording LED (計測中点灯)";
+                };
+        };
+
+        pwmbuzzer {
+                compatible = "pwm-leds";
+                buzzer_pwm: buzzer_pwm {
+                        pwms = <&pwm0 0 PWM_HZ(2000) PWM_POLARITY_NORMAL>;
+                        label = "Buzzer (P0.18 via PWM0)";
+                };
+        };
+
+        zephyr,user {
+                io-channels = <&adc 4>;   /* AIN4 = P0.28 (battery via divider) */
+        };
+};
+
+&pwm0 {
+    status = "okay";
+    pinctrl-0 = <&pwm0_default>;
+    pinctrl-1 = <&pwm0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+&gpiote {
+    status = "okay";
+};
+
+// nrfx_spim_init()を使用するのに必要
+&spi1 {
+    compatible = "nordic,nrf-spim";
+    status = "disabled";
+};
+
+// spi.c は SPIM1 を共有して使うので spi0 は変更不要 (元の nrf-spi のまま)
+
+&uart0 {
+    status = "okay";
+    current-speed = <115200>;
+    pinctrl-0 = <&uart0_default>;
+    pinctrl-1 = <&uart0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+&adc {
+    status = "okay";
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    channel@4 {
+        reg = <4>;
+        zephyr,gain = "ADC_GAIN_1_6";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN4>;
+        zephyr,resolution = <12>;
+    };
+};
+
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		boot_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "mcuboot";
+			reg = <0x0 DT_SIZE_K(48)>;
+		};
+
+		slot0_partition: partition@c000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0xc000 DT_SIZE_K(220)>;
+		};
+
+		slot1_partition: partition@43000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x43000 DT_SIZE_K(220)>;
+		};
+
+		storage_partition: partition@7a000 {
+			compatible = "zephyr,mapped-partition";
+			label = "storage";
+			reg = <0x7a000 DT_SIZE_K(24)>;
+		};
+	};
+};

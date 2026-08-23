@@ -1,0 +1,10 @@
+identifier: HY0020/nrf52832
+name: FDK BLE module
+vendor: FDK
+type: mcu
+arch: arm
+ram: 64
+flash: 220
+toolchain:
+  - zephyr
+supported: []

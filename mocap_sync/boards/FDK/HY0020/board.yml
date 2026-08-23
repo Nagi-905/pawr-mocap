@@ -1,0 +1,6 @@
+board:
+  name: HY0020
+  full_name: HY0020
+  vendor: FDK
+  socs:
+    - name: nrf52832
