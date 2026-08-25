@@ -17,25 +17,15 @@
 #include <errno.h>
 #include <string.h>
 
-/*
- * ==========================================================
- * PAwR Master (Advertiser + PAST sender) — mocap_adv
- * ==========================================================
+/* PAwR Master (Advertiser + PAST sender)。
  *
- * 流れ:
- *   bt_enable
- *     → bt_ext_adv_create (Non-connectable Ext Adv)
- *     → bt_le_per_adv_set_param (PAwR params: NUM_NODES slot 分)
- *     → bt_le_per_adv_start / bt_le_ext_adv_start
- *     → onboard スレッド: scan → connect → PAST → disconnect
- *   以降 10 ms 毎:
- *     pawr_data_request_cb  → subevent データを Controller に供給
- *     pawr_response_cb      → スレーブから 64B を受信 → パース
+ * bt_enable → ext_adv_create (Non-connectable) → per_adv_set_param
+ * → per_adv_start/ext_adv_start → onboard スレッドが scan/connect/PAST。
+ * 以降 10ms 毎に pawr_data_request_cb (subevent 供給) /
+ * pawr_response_cb (64B 受信) が呼ばれる。
  *
- * PAST (Periodic Advertising Sync Transfer) でスレーブへ sync 情報を渡す。
- * scan-create-sync だと nRF52832 SDC が PAwR 構造 (num_subevents 等) を
- * 伝えられず num_subevents=0 になってしまうため、PAST が必須。
- */
+ * PAST が必須: scan-create-sync では nRF52832 SDC が PAwR 構造
+ * (num_subevents 等) を伝えられず num_subevents=0 になる。 */
 
 
 /* ---------------------------------------------------------
@@ -112,9 +102,7 @@ static void pawr_data_request_cb(struct bt_le_ext_adv *adv,
 static uint32_t rx_count[NUM_NODES];
 static uint32_t rx_miss[NUM_NODES];
 
-/* ec 飛び (periodic event skip) の内部カウント。ホットパスに printk を置かずに
- * 欠損を測るため、応答の event_counter が連続でない分を積む。
- * 計測開始で ble_reset_stats() によりクリアされる。 */
+/* event_counter が連続しない分を skip として積む (計測開始で ble_reset_stats がクリア)。 */
 static uint32_t rx_skip[NUM_NODES];
 static uint16_t last_ec[NUM_NODES];
 static bool     last_ec_valid[NUM_NODES];
@@ -133,15 +121,13 @@ static void pawr_response_cb(struct bt_le_ext_adv *adv,
         return;
     }
 
-    /* event_queue へ積むのは SD セッションが実際にアクティブな時だけ。
-     * SD 無しの log-only モードでは消費者 (assembler) が動かず queue が
-     * 溢れて drop カウントが無意味に増えるため積まない。 */
+    /* SD セッションが実際にアクティブな時だけ event_queue へ積む (log-only では
+     * consumer が動かず queue が溢れて drop が無意味に増える)。 */
     bool saving = sd_writer_is_active();
 
     if (buf == NULL) {
-        /* 未応答: event_queue には積まない。未応答ノードは event finalize 時に
-         * デフォルトで unresponsive マークされる (どの event かは応答側の
-         * event_counter で決まるため、miss をここで積むと ec がずれる)。 */
+        /* 未応答ノードは event finalize 時に unresponsive マークされるため、
+         * ここでは event_queue に積まない (積むと ec がずれる)。 */
         rx_miss[slot]++;
         return;
     }
@@ -155,7 +141,6 @@ static void pawr_response_cb(struct bt_le_ext_adv *adv,
 
     const slave_packet_t *pkt = (const slave_packet_t *)buf->data;
 
-    /* ec 飛びを内部カウント (printk なし)。連続でない分 = skip した periodic event。 */
     if (last_ec_valid[slot]) {
         uint16_t d = (uint16_t)(pkt->event_counter - last_ec[slot]);
         if (d > 1) {
@@ -165,15 +150,12 @@ static void pawr_response_cb(struct bt_le_ext_adv *adv,
     last_ec[slot]       = pkt->event_counter;
     last_ec_valid[slot] = true;
 
-    /* ホットパスに printk を置かない。UART 出力 (~7ms) が response コールバック
-     * を塞ぎ、次の pawr_data_request を遅らせて periodic event を skip させる
-     * (= ec 飛び/欠損の主因)。監視は main の 1Hz [REC] サマリ、実データは SD に。 */
+    /* ホットパスに printk しない (UART 出力が response コールバックを塞ぎ、
+     * periodic event の skip を誘発するため)。監視は main の 1Hz [REC] サマリで。 */
     if (saving) {
-        /* グループ化キーは slave が応答した実 event 番号 (pkt->event_counter)。
-         * master の cur_ev_ctr は 10ms 毎の data_request で更新される共有変数で
-         * 応答受信とタイミングがずれるため、これで grouping すると同 event に
-         * 2 応答が乗って上書き/欠落 (~6%) や ec gap が起きる。全ノードが同じ
-         * event N に対し同じ pkt->event_counter を返すのでマルチノード整合も取れる。 */
+        /* グループ化キーは slave 側の event_counter (pkt->event_counter)。
+         * master の cur_ev_ctr は data_request で更新される共有変数で応答受信と
+         * タイミングがずれるため、これで grouping すると同 event に2応答が乗る。 */
         event_queue_add_node(pkt->event_counter, slot, pkt);
     }
 }
@@ -195,19 +177,14 @@ static bt_addr_le_t onboarded[NUM_NODES];   /* 一意な onboard 済みアドレ
 static uint8_t      onboarded_count;
 static struct bt_conn *cur_conn;
 
-/* 直近 onboard した slave の再 onboard クールダウン。
- * slave は sync 確立まで ~1s 広告し続けるので、その間の再 onboard を抑止する。
- * それを過ぎて slave が広告し続けている = sync 喪失/リセットなので再 onboard する
- * (slave は sync 済みなら広告を止める実装なので、広告している=未 sync と判断)。 */
+/* slave は sync 確立まで ~1s 広告し続けるため、直近 onboard した slave の
+ * 再 onboard をこの間は抑止する (それでも広告中 = sync 喪失とみなし再 onboard)。 */
 #define RE_ONBOARD_COOLDOWN_MS  3000
 static bt_addr_le_t last_onboard_addr;
 static int64_t      last_onboard_ms;
 
-/* 計測中の re-onboard スキャン抑止。
- * onboard_thread は本来 while(1) で常時スキャンするが、パッシブスキャンは
- * PAwR periodic advertising と無線時間を奪い合い、subevent が送出できず
- * periodic event がスキップされる (= 保存データの ec 飛び/欠損)。
- * RECORDING 中はスキャンを止め、PAwR に無線を明け渡す。 */
+/* RECORDING 中はスキャンを止める (パッシブスキャンが PAwR subevent 送出と
+ * 無線時間を奪い合い、periodic event の skip/欠損を招くため)。 */
 static atomic_t scan_suspended;
 static K_SEM_DEFINE(sem_scan_resume, 0, 1);
 
@@ -353,8 +330,7 @@ static void onboard_thread(void *a, void *b, void *c)
     ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c);
 
     while (1) {
-        /* 計測中はスキャンを止めて PAwR の無線時間を確保 (欠損低減)。
-         * suspend 解除 (計測終了) で sem により起こされ再開する。 */
+        /* 計測中はスキャン停止。suspend 解除で sem により起こされ再開する。 */
         while (atomic_get(&scan_suspended)) {
             k_sem_take(&sem_scan_resume, K_FOREVER);
         }
@@ -387,7 +363,6 @@ static void onboard_thread(void *a, void *b, void *c)
             bt_addr_le_t peer;
             bt_addr_le_copy(&peer, bt_conn_get_dst(cur_conn));
             mark_onboarded(&peer);
-            /* 再 onboard クールダウン基準を更新 */
             bt_addr_le_copy(&last_onboard_addr, &peer);
             last_onboard_ms = k_uptime_get();
             state_notify_onboarded_count(onboarded_count);

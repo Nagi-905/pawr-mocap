@@ -23,12 +23,7 @@ static nrfx_timer_t timer2 = NRFX_TIMER_INSTANCE(NRF_TIMER2);
 
 static uint32_t timer_count = 0;
 
-/*
- * TIMER割り込み
- *
- * 実際のCS制御やSPIM開始はPPIで行う。
- * ここでは動作確認用にLEDをトグルする。
- */
+/* CS制御は PPI で行う。ここは SPIM 開始 (COMPARE1) とカウンタ更新のみ。 */
 static void timer_handler(nrf_timer_event_t event_type, void *p_context)
 {
     switch (event_type)
@@ -43,7 +38,6 @@ static void timer_handler(nrf_timer_event_t event_type, void *p_context)
             break;
 
         case NRF_TIMER_EVENT_COMPARE2:
-            /* デバッグ hook (以前は led_toggle していたが gpio.c から削除) */
             break;
         
         default:

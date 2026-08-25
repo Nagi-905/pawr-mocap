@@ -32,7 +32,6 @@ static const struct gpio_dt_spec sw_record =
  * EDGE_BOTH の各エッジで sem を立て、専用スレッドが「SW_STABLE_MS の間
  * エッジが来なくなる = 安定」まで待ってからピン状態を確定する。
  * 押下→安定(active)で 1 回だけトグル、離す→安定(inactive)は状態更新のみ。
- * これで押下も離しもバウンスに強く、1 押下 = 1 トグルを保証する。
  * state 遷移 (sd_writer_stop_session のブロッキング含む) は専用スレッドで
  * 実行するので system work queue や ISR を塞がない。 */
 #define SW_STABLE_MS  40
@@ -95,7 +94,7 @@ static void led_thread(void *a, void *b, void *c)
 
         /* SD アラート中は state に関わらず両 LED を高速点滅 (5Hz) */
         if (sd_alert) {
-            int on = ((blink_tick / 2) % 2) == 0;   /* 50ms × 2 = 100ms */
+            int on = ((blink_tick / 2) % 2) == 0;
             set_leds(on, on);
             continue;
         }
@@ -105,16 +104,14 @@ static void led_thread(void *a, void *b, void *c)
         switch (st) {
         case STATE_RECORDING: {
             /* LED0 は BLE OK として点灯維持、LED1 が 1Hz 点滅 */
-            int on = ((blink_tick / 10) % 2) == 0;   /* 50ms × 10 = 500ms */
+            int on = ((blink_tick / 10) % 2) == 0;
             set_leds(1, on);
             break;
         }
         case STATE_READY:
-            /* LED0 + LED1 両方点灯 */
             set_leds(1, 1);
             break;
         case STATE_BLE_OK:
-            /* LED0 のみ */
             set_leds(1, 0);
             break;
         default:  /* STATE_INIT */
@@ -129,7 +126,7 @@ K_THREAD_DEFINE(led_tid, 1024, led_thread, NULL, NULL, NULL,
 
 
 /* ---------------------------------------------------------
- * Low-battery hint (次コミットで buzzer 側が参照する)
+ * Low-battery hint (buzzer 側が参照する)
  * --------------------------------------------------------- */
 static volatile bool low_batt;
 void gpio_low_battery_warn(bool warn) { low_batt = warn; }
@@ -143,7 +140,6 @@ int gpio_init(void)
 {
     int err;
 
-    /* LEDs */
     const struct gpio_dt_spec *leds[] = { &led_bleok, &led_state };
     for (size_t i = 0; i < ARRAY_SIZE(leds); i++) {
         if (!gpio_is_ready_dt(leds[i])) {
@@ -153,7 +149,6 @@ int gpio_init(void)
         if (err != 0) return err;
     }
 
-    /* SW */
     if (!gpio_is_ready_dt(&sw_record)) {
         return -ENODEV;
     }

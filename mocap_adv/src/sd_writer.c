@@ -1,18 +1,6 @@
-/* SD Write Buffer (ダブルバッファ) + Writer/Sync スレッド。
- *
- * 2 つの 8kB バッファを role swap:
- *   fill_idx: Assembler スレッドがここに event を書き足す
- *   write_idx: Writer スレッドが f_write で SD へ出す
- *
- * Buffer Manager (assembler_thread):
- *   event_queue_pop → fill バッファに詰める → 8kB 溜まったら swap
- *   swap 時に Writer スレッドへ sem を give
- *
- * Writer (writer_thread):
- *   sem 待ち → write バッファを f_write → 完了で fill/write swap
- *
- * Sync (sync_thread):
- *   1 秒毎に sdcard_sync() (FAT テーブル反映) */
+/* SD Write Buffer: 2 バッファの role swap (fill_idx に詰める / write_idx を
+ * f_write) + Writer スレッド。event_queue_pop → fill 満杯で swap → writer が
+ * write_idx を書き出す。 */
 
 #include "sd_writer.h"
 #include "common.h"
@@ -26,9 +14,7 @@
 #include <errno.h>
 #include <string.h>
 
-/* 8kB 欲しいが RAM 予算 (FatFs + BLE スタック) の関係で
- * 4kB × 2 (計 8kB)。6 event ぶんが 1 バッファに入る (652B × 6 = 3912B, 60ms)。
- * SD カードの long write スパイクを吸収するためこの程度は欲しい。 */
+/* RAM 予算の都合で 4kB × 2。約6event/バッファ (396B×6, 60ms分)。 */
 #define SD_BUF_SIZE   4096U
 
 static uint8_t buf_a[SD_BUF_SIZE];
@@ -53,8 +39,7 @@ static struct k_spinlock swap_lock;
  * --------------------------------------------------------- */
 static bool swap_buffers(k_timeout_t timeout)
 {
-    /* 前回書込完了を待つ。低電圧 SD だと write が長時間詰まるため、停止時は
-     * タイムアウト付きで呼び、詰まっていたら諦めて sw_thread を固めない。 */
+    /* 前回書込完了を待つ。timeout 付きなら詰まっていても sw_thread を固めない。 */
     if (k_sem_take(&sem_write_done, timeout) != 0) {
         return false;
     }
@@ -91,10 +76,8 @@ static void assembler_thread(void *a, void *b, void *c)
             continue;
         }
 
-        /* event を fill バッファへコピー */
         if (fill_offset + EVENT_SIZE > SD_BUF_SIZE) {
-            /* 満杯: swap (録画中は writer 完了を待つ = フロー制御) */
-            (void)swap_buffers(K_FOREVER);
+            (void)swap_buffers(K_FOREVER);   /* 満杯: writer 完了を待って swap */
         }
         memcpy(&bufs[fill_idx][fill_offset], &ev, EVENT_SIZE);
         fill_offset += EVENT_SIZE;
@@ -111,13 +94,10 @@ static bool     write_err_logged;    /* 書込失敗の printk は 1 回だけ *
 static uint32_t write_fail_chunks;   /* 書込失敗で破棄したチャンク数 (統計) */
 static uint32_t consecutive_fails;   /* 連続書込失敗数 (自動終了判定用) */
 
-/* 連続でこの数の書込チャンクが失敗したら SD 不調とみなし計測を自動終了する。
- * 1 チャンク ~60ms 相当なので ~0.5s 分。 */
+/* 連続でこの数の書込チャンクが失敗したら SD 不調とみなし計測を自動終了する。 */
 #define SD_ABORT_FAIL_THRESHOLD  8U
 
-/* FatFs 操作 (mount/open/close) は writer_thread で実行する。
- * sw_thread/main の小スタックで fs_* を走らせると、壊れた FAT の処理で
- * スタックオーバーフロー (MPU FAULT) するため、十分なスタックの writer に集約。 */
+/* FatFs 操作は writer_thread (大スタック) に集約する。 */
 enum sd_op { SD_OP_MOUNT, SD_OP_OPEN, SD_OP_CLOSE };
 static enum sd_op      req_op;
 static int             req_result;
@@ -125,15 +105,13 @@ static volatile bool   sd_op_busy;   /* writer が FatFs 操作を実行中 */
 static K_SEM_DEFINE(sem_req,      0, 1);
 static K_SEM_DEFINE(sem_req_done, 0, 1);
 
-/* FatFs 操作を writer で実行し完了を待つ。低電圧の SD だと fs_close 等が
- * ドライバのリトライで ~1 分かかることがあるため、タイムアウトで打ち切って
- * 素早くアラーム通知できるようにする (writer 自体は完了まで処理を続ける)。 */
+/* タイムアウトで打ち切って素早くアラーム通知する (writer 自体は完了まで処理継続)。 */
 #define SD_OP_TIMEOUT  K_SECONDS(5)
 
 static int sd_run_in_writer(enum sd_op op)
 {
     if (sd_op_busy) {
-        return -EBUSY;   /* 前の操作が未完了 (低電圧 SD で長時間化中) */
+        return -EBUSY;   /* 前の操作が未完了 */
     }
     k_sem_reset(&sem_req_done);
     req_op = op;
@@ -148,8 +126,7 @@ static void do_write_chunk(void)
 {
     int n = sdcard_write(bufs[write_idx], write_len);
     if (n < 0) {
-        /* 失敗毎に printk するとログ洪水で PAwR が乱れるので 1 回だけ記録。
-         * ブザーは即時に鳴らさず、連続失敗が続けば計測自動終了側で鳴らす。 */
+        /* 失敗毎の printk はログ洪水になるので 1 回だけ記録する。 */
         write_fail_chunks++;
         consecutive_fails++;
         if (!write_err_logged) {
@@ -208,24 +185,7 @@ bool sd_writer_should_abort(void)
 K_THREAD_DEFINE(writer_tid, 3072, writer_thread, NULL, NULL, NULL,
                 8, 0, 0);
 
-
-/* ---------------------------------------------------------
- * FAT フラッシュ方針
- *
- * 周期 fs_sync は 50-200ms ストールし、その間 writer が塞がれ event_queue が
- * 溢れて drop する (ec skip の主因)。加えて周期 sync があるとクラスタ割当時の
- * FAT 更新も SD へフラッシュされ遅い。
- *
- * → 周期 sync は廃止。fs_sync は sd_writer_stop_session → sdcard_close で
- *   計測終了時に 1 回だけ行う。これにより録画中の書込は高速 (FAT はメモリ上)、
- *   ストールが激減して drop が減る。
- * トレードオフ: 録画中に予期せぬ電源断があるとそのセッションは失われる
- *   (SW で正常終了すれば全保存)。 */
-
-
-/* ---------------------------------------------------------
- * Public API
- * --------------------------------------------------------- */
+/* fs_sync は計測終了時 (sd_writer_stop_session) に1回だけ行う。 */
 
 int sd_writer_init(void)
 {
@@ -251,8 +211,7 @@ int sd_writer_mount(void)
 
 int sd_writer_start_session(void)
 {
-    /* mount/open とも writer スレッドで実行 (fs_* を小スタックで走らせない)。
-     * 既にマウント済みなら mount は即 return。open 可否でカード使用可を確認。 */
+    /* mount/open とも writer スレッドで実行する (fs_* を小スタックで走らせない)。 */
     int err = sd_run_in_writer(SD_OP_MOUNT);
     if (err != 0) {
         printk("sd_writer: mount failed %d (no SD -> log-only)\n", err);
@@ -269,31 +228,23 @@ int sd_writer_start_session(void)
     write_err_logged = false;
     write_fail_chunks = 0;
     consecutive_fails = 0;
-    /* 前セッションの残留イベントを捨てる (次ファイル先頭の偽ギャップ防止) */
-    event_queue_reset();
+    event_queue_reset();   /* 前セッションの残留イベントを捨てる */
     session_active = true;
     return 0;
 }
 
 int sd_writer_stop_session(void)
 {
-    /* SD セッションが無い (log-only モード) → 保存対象なし。
-     * state.c 側で rec_stop 音にする合図として正の値を返す。 */
     if (!session_active) {
-        return SD_STOP_NO_SESSION;
+        return SD_STOP_NO_SESSION;   /* log-only モード: 保存対象なし */
     }
 
-    /* 組立中の event を先に確定させる (次 event_counter を待たない) */
-    event_queue_flush_current();
-
-    /* Assembler が残った event を pop して fill バッファに積む猶予 */
-    k_sleep(K_MSEC(20));
+    event_queue_flush_current();   /* 組立中の event を確定させる */
+    k_sleep(K_MSEC(20));           /* Assembler が残った event を積む猶予 */
 
     session_active = false;
     k_sleep(K_MSEC(20));   /* 進行中の pop/積み込み完了を軽く待つ */
 
-    /* fill バッファの残りを flush。writer が低電圧 SD で詰まっていたら
-     * タイムアウトで諦める (sw_thread を固めない)。 */
     if (fill_offset > 0) {
         if (swap_buffers(SD_OP_TIMEOUT)) {
             (void)k_sem_take(&sem_write_done, K_MSEC(500));
@@ -301,17 +252,15 @@ int sd_writer_stop_session(void)
         }
     }
 
-    /* ここで初めて f_sync + fs_close (FAT/ディレクトリ確定)。close も writer で。
-     * close 成功 かつ セッション中の書込エラー無し → SD へ確実保存。 */
     int err = sd_run_in_writer(SD_OP_CLOSE);
     if (err != 0) {
         printk("SD: close failed %d (write_fail_chunks=%u)\n", err, write_fail_chunks);
-        return err;             /* close 失敗 (負) */
+        return err;             /* close 失敗 */
     }
     if (write_err_logged) {
         printk("SD: session had write failures (fail_chunks=%u, save incomplete)\n",
                write_fail_chunks);
-        return -EIO;            /* セッション中に書込失敗があった (負) */
+        return -EIO;            /* セッション中に書込失敗があった */
     }
     return SD_STOP_SAVED;       /* 0 = 保存完了 (抜去可) */
 }

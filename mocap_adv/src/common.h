@@ -194,7 +194,7 @@ _Static_assert(sizeof(slave_packet_t) == SLAVE_PACKET_SIZE,
 #define NODE_FLAG_UNRESPONSIVE 0xFFU
 #define IMU_SAMPLE_INVALID_FILL ((int16_t)0x8000)   /* INT16_MIN = -32768 */
 
-/* Reserved 2 B (元 CRC16 領域、CRC 廃止で 0 固定) */
+/* Reserved 2 B (常に 0) */
 #define NODE_RESERVED_BYTES    2U
 
 typedef struct __attribute__((packed)) {

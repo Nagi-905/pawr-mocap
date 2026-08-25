@@ -32,9 +32,8 @@ static master_event_t cur_ev;
 static uint16_t       cur_ec;
 static bool           cur_valid;
 
-/* 計測開始基準 (0 始まり化)。ファイル内の event_counter / master_ts_us を
- * 計測開始からの相対値にする (解析しやすさのため)。base_pending は
- * event_queue_reset() で立ち、最初の event で確定する。 */
+/* ファイル内の event_counter / master_ts_us は計測開始を0とする相対値にする
+ * (解析しやすさのため)。base_pending は event_queue_reset() で立ち、最初の event で確定する。 */
 static bool           base_pending;
 static uint16_t       base_ec;
 static uint64_t       base_ts_us;
@@ -42,18 +41,15 @@ static uint64_t       base_ts_us;
 
 static void init_current(uint16_t ec)
 {
-    /* kernel tick (32768Hz) 由来で ~30.5µs 分解能。k_uptime_get() の 1ms より細かい。 */
+    /* kernel tick (32768Hz) 由来で ~30.5µs 分解能 (k_uptime_get() の1msより細かい) */
     uint64_t now_us = k_ticks_to_us_near64(k_uptime_ticks());
 
-    /* 計測開始の最初の event で基準を確定 → 以降は相対値 (0 始まり) */
     if (base_pending) {
         base_ec     = ec;
         base_ts_us  = now_us;
         base_pending = false;
     }
 
-    /* event_counter は計測開始 event を 0 とする相対値 (16bit, 欠損は飛びで残る)。
-     * master_ts_us は計測開始からの経過 µs (先頭 event = 0)。 */
     cur_ev.event_counter   = (uint16_t)(ec - base_ec);
     cur_ev.master_ts_us    = now_us - base_ts_us;
     cur_ev.received_bitmap = 0;
@@ -107,9 +103,8 @@ int event_queue_init(void)
     return 0;
 }
 
-/* セッション開始時に呼ぶ。前セッションの stop で flush されたが assembler が
- * drain し切れずリングに残ったイベントを破棄する (残すと次ファイル先頭に
- * 前計測の 1 イベントが紛れ込み、偽の ec ギャップになる)。drop_count は保持しない。 */
+/* セッション開始時に呼ぶ。リングに残ったイベントを破棄する (残すと次ファイル
+ * 先頭に前計測の1イベントが紛れ込み、偽の ec ギャップになる)。 */
 void event_queue_reset(void)
 {
     k_spinlock_key_t key = k_spin_lock(&lock);
@@ -117,7 +112,7 @@ void event_queue_reset(void)
     ring_tail  = 0;
     ring_count = 0;
     cur_valid  = false;
-    base_pending = true;   /* 次の最初の event で ec/ts の基準を取り直す (0 始まり) */
+    base_pending = true;
     k_spin_unlock(&lock, key);
 }
 
@@ -130,22 +125,19 @@ void event_queue_add_node(uint16_t event_counter,
 
     k_spinlock_key_t key = k_spin_lock(&lock);
 
-    /* 別 event に切り替わった: 現行を finalize */
     if (cur_valid && event_counter != cur_ec) {
-        push_current_to_ring();
+        push_current_to_ring();   /* 別 event に切り替わった: 現行を finalize */
     }
     if (!cur_valid) {
         init_current(event_counter);
     }
 
     if (pkt != NULL) {
-        /* 受信あり */
         node_data_t *n = &cur_ev.nodes[slot];
         n->node_id = slot;
         n->flags   = pkt->flags;   /* Slave の flags (bits 0-5) をそのまま保存 */
         memcpy(n->samples, pkt->samples,
                sizeof(imu_sample_t) * SAMPLE_COUNT_PER_EVENT);
-        /* reserved は 0 のまま */
         cur_ev.received_bitmap |= (uint16_t)(1U << slot);
     }
     /* pkt == NULL: init_current で埋めた未応答値そのまま */

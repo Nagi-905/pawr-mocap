@@ -67,9 +67,8 @@ static int scan_next_seq(void)
 
 int sdcard_init(void)
 {
-    /* 既にマウント済みなら何もしない (計測開始毎に再呼び出しされる) */
     if (mounted) {
-        return 0;
+        return 0;   /* 既にマウント済み (計測開始毎に再呼び出しされる) */
     }
 
     /* disk_access は sdhc-spi-slot DT ノードから "SD" 名で登録される */
@@ -132,9 +131,7 @@ int sdcard_write(const uint8_t *data, size_t len)
     if (!file_open) return -ENOENT;
     ssize_t n = fs_write(&cur_file, data, len);
     if (n < 0) {
-        /* ここでは printk しない (sd_writer 側で 1 回だけ報告)。
-         * 失敗毎に printk するとログ洪水で PAwR が乱れる。 */
-        return (int)n;
+        return (int)n;   /* printk しない (sd_writer 側で1回だけ報告) */
     }
     bytes_written += (uint32_t)n;
     return (int)n;

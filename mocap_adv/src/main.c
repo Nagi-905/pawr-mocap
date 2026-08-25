@@ -28,8 +28,7 @@ static void print_recording_summary(void)
         total_miss += ble_rx_miss(i);
         total_skip += ble_rx_skip(i);
     }
-    /* skip = ec 飛び (master が subevent を出せず periodic event をスキップ)。
-     *        loss% = skip / (rx + skip)。drop = event_queue 溢れ (SD 保存前に破棄)。 */
+    /* skip = ec 飛び。loss% = skip / (rx + skip)。drop = event_queue 溢れ。 */
     uint32_t denom = total_rx + total_skip;
     uint32_t loss_x10 = denom ? (total_skip * 1000U) / denom : 0;
     printk("[REC] rx=%u skip=%u (loss=%u.%u%%) miss=%u drop=%u\n",
@@ -50,16 +49,15 @@ int main(void)
         printk("gpio_init failed: %d\n", err);
     }
 
-    /* buzzer は BLE より前に初期化する。SW 割込 (sw_thread) は gpio_init 直後から
-     * 走るので、以降のどこで失敗して early-return しても buzzer_beep_* が
-     * 未初期化 work を叩いて USAGE FAULT (PC=0) にならないようにするため。 */
+    /* SW 割込は gpio_init 直後から走るので、以降で early-return しても
+     * buzzer_beep_* が未初期化 work を叩かないよう BLE より前に初期化する。 */
     if (buzzer_init() == 0) {
         buzzer_beep_boot();
     }
 
     /* event_queue/writer は BLE 前に用意 (ISR が event_queue を叩くため)。
-     * SD mount は writer スレッド (大スタック) で実行する。fs_mount を
-     * 小スタックのスレッドで走らせると壊れた FAT でクラッシュするため。 */
+     * SD mount は writer スレッド (大スタック) で実行する (小スタックだと
+     * 壊れた FAT の処理でクラッシュする)。 */
     (void)event_queue_init();
     (void)sd_writer_init();
     if (sd_writer_mount() != 0) {
@@ -69,7 +67,7 @@ int main(void)
     err = ble_init();
     if (err != 0) {
         printk("ble_init failed: %d\n", err);
-        buzzer_beep_error();   /* 起動失敗を音で通知 (buzzer は初期化済みで安全) */
+        buzzer_beep_error();
         return 0;
     }
 
@@ -77,7 +75,7 @@ int main(void)
     if (err != 0) {
         printk("battery_init failed: %d\n", err);
     } else {
-        battery_measure_update();   /* 起動時に電池電圧を 1 回表示 */
+        battery_measure_update();
     }
 
     uint32_t sec = 0;
@@ -88,11 +86,9 @@ int main(void)
 
         app_state_t st = state_current();
 
-        /* 計測中は UART を一切出さない (printk が response コールバックの
-         * 進行を妨げて periodic event を skip させる可能性を排除)。
-         * 統計は内部カウントし、終了時に 1 回だけサマリを出す。 */
+        /* 計測中は UART を出さない (printk が response コールバックを塞ぎ
+         * periodic event を skip させるため)。統計は内部カウントし終了時に1回。 */
         if (st == STATE_RECORDING) {
-            /* SD 連続書込失敗 → 計測を自動終了 (アラーム通知)。 */
             if (sd_writer_should_abort()) {
                 state_abort_recording();
             }
@@ -100,11 +96,10 @@ int main(void)
             continue;
         }
         if (prev_st == STATE_RECORDING) {
-            print_recording_summary();   /* 計測終了直後に 1 回 */
+            print_recording_summary();
         }
         prev_st = st;
 
-        /* BLE_OK / READY 中は BATTERY_INTERVAL_SEC 毎に SAADC */
         if ((sec % BATTERY_INTERVAL_SEC) == 0) {
             battery_measure_update();
         }

@@ -1,11 +1,10 @@
 # pawr-mocap — BLE 5.4 PAwR モーションキャプチャシステム
 
-Nordic nRF52832 (FDK HY0020) を用いた、**BLE 5.4 PAwR (Periodic Advertising with
-Responses)** ベースの無線モーションキャプチャ。Master が 10 ms 周期で全スレーブを
-同期制御し、各スレーブが 500 Hz で計測した IMU データを microSD に保存する。
+Nordic nRF52832 (FDK HY0020) を用いた、**BLE 5.4 PAwR (Periodic Advertising with Responses)** ベースの無線モーションキャプチャ。  
+Master が 10 ms 周期 (100 Hz) で全スレーブを同期制御し、各スレーブが **500 Hz (5 samples/event × 100 Hz)** で計測した IMU データをmicroSD に保存する。
 
-> **検証状況**: 現時点で実機検証は **Master 1 台 + Slave 1 台 (1:1) のみ**。
-> 複数スレーブ (最大 6) はビルド構成・プロトコル上は対応済みだが、**未検証**。
+> **検証状況**: 実機検証は **Master 1 台 + Slave 2 台 (1:2) まで確認済み**。  
+> 3 台以上 (最大 6) はビルド構成・プロトコル上は対応済みだが、**未検証**。
 
 ---
 
@@ -100,7 +99,7 @@ MIT License — 詳細は [LICENSE](LICENSE) を参照。リポジトリ全体�
 
 ---
 
-## 貢献
+## 謝辞
 
 ファームウェアの実装・デバッグ・ドキュメント整備は、
 Anthropic の **Claude (Claude Code)** の協力を得て進めた。
