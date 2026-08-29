@@ -10,7 +10,9 @@
 #ifndef DEBUG_H
 #define DEBUG_H
 
+#ifndef DBG_ENABLE
 #define DBG_ENABLE 1
+#endif
 
 #if DBG_ENABLE
 

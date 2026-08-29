@@ -82,7 +82,7 @@ IMU のレンジや ODR は `src/LSM6DSV16X.c` の `lsm6dsv16x_init` で設定�
 
 ## デバッグ用 GPIO (P0.30)
 
-`src/debug.h` がロジアナ用のパルスを出す。`DBG_ENABLE` を 0 にすると
+`src/debug.h` がロジアナ用のパルスを出す。ビルド時に `DBG_ENABLE=0` を定義すると
 マクロが空展開され、オーバーヘッドはゼロになる。
 
 ---
