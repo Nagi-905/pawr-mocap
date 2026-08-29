@@ -8,6 +8,12 @@
 
 int  gpio_init(void);
 
+/* 起動時のモードセレクト用 (master と同じ API)。takeover 中は LED setter が
+ * 何もしないので、mode.c が LED を占有できる。 */
+bool gpio_sw_pressed(void);
+void gpio_led_show_binary(uint8_t value);  /* LED0=bit0, LED1=bit1 */
+void gpio_ui_takeover(bool on);
+
 /* PAwR sync 状態を反映 (LED0 = P0.12) */
 void gpio_sync_led_set(bool on);
 void gpio_rec_led_set(bool on);   /* 計測中 LED (P0.16) */

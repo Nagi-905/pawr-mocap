@@ -7,6 +7,7 @@ target_sources(app PRIVATE
     src/main.c
     src/ble.c
     src/gpio.c
+    src/mode.c
     src/state.c
     src/battery.c
     src/buzzer.c

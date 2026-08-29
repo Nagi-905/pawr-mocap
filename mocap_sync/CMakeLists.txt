@@ -8,6 +8,7 @@ target_sources(app PRIVATE
     src/clock.c
     src/timer.c
     src/gpio.c
+    src/mode.c
     src/spi.c
     src/spim.c
     src/ppi.c

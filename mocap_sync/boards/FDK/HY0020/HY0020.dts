@@ -18,7 +18,16 @@
 	aliases {
                 led0 = &led_sync;
                 led1 = &led_rec;
+                sw0  = &sw_mode;
                 pwm-buzzer0 = &buzzer_pwm;
+        };
+
+        buttons {
+                compatible = "gpio-keys";
+                sw_mode: sw_0 {
+                        gpios = <&gpio0 7 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+                        label = "Debug mode select";
+                };
         };
 
         leds {

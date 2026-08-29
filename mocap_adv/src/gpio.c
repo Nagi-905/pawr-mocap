@@ -39,6 +39,22 @@ static const struct gpio_dt_spec sw_record =
 static struct gpio_callback sw_cb_data;
 static K_SEM_DEFINE(sw_edge_sem, 0, 1);
 
+/* mode_select() 中は SW/LED を mode.c に明け渡す。 */
+static volatile bool ui_takeover;
+
+void gpio_ui_takeover(bool on)
+{
+    ui_takeover = on;
+    if (!on) {
+        k_sem_reset(&sw_edge_sem);   /* UI 中に溜まったエッジで誤トグルしない */
+    }
+}
+
+bool gpio_sw_pressed(void)
+{
+    return gpio_pin_get_dt(&sw_record) == 1;
+}
+
 static void sw_isr(const struct device *dev,
                    struct gpio_callback *cb, uint32_t pins)
 {
@@ -53,8 +69,14 @@ static void sw_thread(void *a, void *b, void *c)
 
     while (1) {
         k_sem_take(&sw_edge_sem, K_FOREVER);          /* 最初のエッジを待つ */
+        if (ui_takeover) {
+            continue;
+        }
         while (k_sem_take(&sw_edge_sem, K_MSEC(SW_STABLE_MS)) == 0) {
             /* まだバウンス中: 安定するまで待ち続ける */
+        }
+        if (ui_takeover) {
+            continue;   /* debounce 中に UI が始まった */
         }
         bool active = (gpio_pin_get_dt(&sw_record) == 1);
         if (active && !pressed) {
@@ -84,12 +106,20 @@ static void set_leds(int bleok, int state)
     gpio_pin_set_dt(&led_state, state);
 }
 
+void gpio_led_show_binary(uint8_t value)
+{
+    set_leds(value & 0x1, (value >> 1) & 0x1);
+}
+
 static void led_thread(void *a, void *b, void *c)
 {
     ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c);
 
     while (1) {
         k_sleep(K_MSEC(50));
+        if (ui_takeover) {
+            continue;
+        }
         blink_tick++;
 
         /* SD アラート中は state に関わらず両 LED を高速点滅 (5Hz) */

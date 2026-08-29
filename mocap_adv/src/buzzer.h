@@ -12,6 +12,8 @@ int  buzzer_init(void);
  * 再生中に別パターンを呼ぶと直前の再生は中断される。 */
 
 void buzzer_beep_boot(void);        /* 起動完了 */
+void buzzer_beep_short(void);       /* 700Hz 50 ms (po)、モードセレクト操作 */
+void buzzer_beep_long(void);        /* 900->700Hz 計 200 ms (po-pi)、モードセレクト確定 */
 void buzzer_beep_ready(void);       /* 全ノード Ready 到達 */
 void buzzer_beep_rec_start(void);   /* Recording 開始 */
 void buzzer_beep_rec_stop(void);    /* Recording 停止 (log-only: 保存なし) */

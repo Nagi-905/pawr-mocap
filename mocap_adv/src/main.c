@@ -16,6 +16,7 @@
 #include "common.h"
 #include "event_queue.h"
 #include "gpio.h"
+#include "mode.h"
 #include "sd_writer.h"
 #include "state.h"
 #include "debug.h"
@@ -55,6 +56,12 @@ int main(void)
         buzzer_beep_boot();
     }
 
+    /* 判定だけ先に取る。takeover は init 中の SW 押下で計測が始まらないように。 */
+    bool debug_entry = gpio_sw_pressed();
+    if (debug_entry) {
+        gpio_ui_takeover(true);
+    }
+
     /* event_queue/writer は BLE 前に用意 (ISR が event_queue を叩くため)。
      * SD mount は writer スレッド (大スタック) で実行する (小スタックだと
      * 壊れた FAT の処理でクラッシュする)。 */
@@ -64,18 +71,32 @@ int main(void)
         printk("SD not available (proceeding without recording)\n");
     }
 
-    err = ble_init();
-    if (err != 0) {
-        printk("ble_init failed: %d\n", err);
-        buzzer_beep_error();
-        return 0;
-    }
-
     err = battery_init();
     if (err != 0) {
         printk("battery_init failed: %d\n", err);
     } else {
         battery_measure_update();
+    }
+
+    /* BLE は選択の後。先に起こすと onboard が進んで選択中に READY 音が鳴る。 */
+    if (debug_entry) {
+        printk("Debug mode\n");
+        int mode = mode_select();
+
+        switch (mode) {
+        case 0:  printk("mode 0: (unassigned)\n"); break;
+        case 1:  printk("mode 1: (unassigned)\n"); break;
+        case 2:  printk("mode 2: (unassigned)\n"); break;
+        case 3:  printk("mode 3: (unassigned)\n"); break;
+        default: break;
+        }
+    }
+
+    err = ble_init();
+    if (err != 0) {
+        printk("ble_init failed: %d\n", err);
+        buzzer_beep_error();
+        return 0;
     }
 
     uint32_t sec = 0;

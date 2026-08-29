@@ -10,6 +10,11 @@
 
 int  gpio_init(void);
 
+/* 起動時のモードセレクト用。takeover 中は sw/led スレッドが動かない。 */
+bool gpio_sw_pressed(void);
+void gpio_led_show_binary(uint8_t value);  /* LED0=bit0, LED1=bit1 */
+void gpio_ui_takeover(bool on);
+
 /* battery 用: 低電圧警告フラグ。buzzer 側が参照する。 */
 void gpio_low_battery_warn(bool warn);
 

@@ -7,6 +7,8 @@
 int  buzzer_init(void);
 
 void buzzer_beep_boot(void);      /* 起動完了 */
+void buzzer_beep_short(void);     /* 700Hz 50 ms (po)、モードセレクト操作 */
+void buzzer_beep_long(void);      /* 900->700Hz 計 200 ms (po-pi)、モードセレクト確定 */
 void buzzer_beep_sync(void);      /* PAwR sync 確立 (Master と繋がった) */
 
 #endif

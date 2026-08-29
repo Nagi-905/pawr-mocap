@@ -15,6 +15,7 @@
 #include "battery.h"
 #include "buzzer.h"
 #include "common.h"
+#include "mode.h"
 #include "debug.h"
 
 int main(void)
@@ -23,6 +24,12 @@ int main(void)
     clock_init();
     timer_init();
     gpio_init();
+
+    /* 判定だけ先に取る。takeover は ble.c の LED 出力を止めるため。 */
+    bool debug_entry = gpio_sw_pressed();
+    if (debug_entry) {
+        gpio_ui_takeover(true);
+    }
 
     spi_init();
     k_msleep(150);   /* LSM6DSV16X の t_boot < 35 ms 余裕 (AN5763 準拠) */
@@ -36,12 +43,27 @@ int main(void)
     k_msleep(10);
     spim_init();
     ppi_init();
-    ble_init();
     battery_init();
 
     if (buzzer_init() == 0) {
         buzzer_beep_boot();
     }
+
+    /* BLE は選択の後。先に起こすと sync が張れ、選択中の slave が計測に参加する。 */
+    if (debug_entry) {
+        printk("Debug mode\n");
+        int mode = mode_select();
+
+        switch (mode) {
+        case 0:  printk("mode 0: (unassigned)\n"); break;
+        case 1:  printk("mode 1: (unassigned)\n"); break;
+        case 2:  printk("mode 2: (unassigned)\n"); break;
+        case 3:  printk("mode 3: (unassigned)\n"); break;
+        default: break;
+        }
+    }
+
+    ble_init();
 
     /* main は BATTERY_INTERVAL_SEC 毎に電池電圧測定するだけ。
      * IMU サンプリング (500Hz) は SPIM + PPI で hardware 駆動、

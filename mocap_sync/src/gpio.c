@@ -17,6 +17,10 @@
 static nrfx_gpiote_t gpiote = NRFX_GPIOTE_INSTANCE(NRF_GPIOTE0);
 static const struct gpio_dt_spec led_sync = GPIO_DT_SPEC_GET(LED_SYNC_NODE, gpios);
 static const struct gpio_dt_spec led_rec  = GPIO_DT_SPEC_GET(LED_REC_NODE, gpios);
+static const struct gpio_dt_spec sw_mode  = GPIO_DT_SPEC_GET(DT_ALIAS(sw0), gpios);
+
+/* mode_select() 中は LED を mode.c に明け渡す (setter 側で弾く)。 */
+static volatile bool ui_takeover;
 
 
 /* PRE_KERNEL_1 で CS を早期に Low 出力し、chip の POR 時点で SPI mode を確定させる。
@@ -49,6 +53,15 @@ int gpio_init(void)
         }
     }
 
+    if (!gpio_is_ready_dt(&sw_mode)) {
+        return -ENODEV;
+    }
+    /* 起動時に 1 回読むだけなので割込は張らない。 */
+    err = gpio_pin_configure_dt(&sw_mode, GPIO_INPUT);
+    if (err != 0) {
+        return err;
+    }
+
     err = nrfx_gpiote_init(&gpiote, NRFX_GPIOTE_DEFAULT_CONFIG_IRQ_PRIORITY);
     if (err != 0) {
         return err;
@@ -74,8 +87,28 @@ int gpio_init(void)
 }
 
 
+void gpio_ui_takeover(bool on)
+{
+    ui_takeover = on;
+}
+
+bool gpio_sw_pressed(void)
+{
+    return gpio_pin_get_dt(&sw_mode) == 1;
+}
+
+void gpio_led_show_binary(uint8_t value)
+{
+    gpio_pin_set_dt(&led_sync, value & 0x1);
+    gpio_pin_set_dt(&led_rec,  (value >> 1) & 0x1);
+}
+
+
 void gpio_sync_led_set(bool on)
 {
+    if (ui_takeover) {
+        return;
+    }
     gpio_pin_set_dt(&led_sync, on ? 1 : 0);
 }
 
@@ -86,6 +119,9 @@ static bool rec_led_state;
 
 void gpio_rec_led_set(bool on)
 {
+    if (ui_takeover) {
+        return;
+    }
     if (on == rec_led_state) {
         return;
     }

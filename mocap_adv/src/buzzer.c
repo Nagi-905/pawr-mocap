@@ -78,6 +78,20 @@ void buzzer_beep_boot(void)
     play(t, ARRAY_SIZE(t));
 }
 
+/* デバッグ用。本番音 (500 の倍数) と重ならない低音にする。 */
+void buzzer_beep_short(void)
+{
+    static const tone_t t[] = { {700, 50} };
+    play(t, ARRAY_SIZE(t));
+}
+
+/* 確定は下降形。本番の合図はすべて上昇形。 */
+void buzzer_beep_long(void)
+{
+    static const tone_t t[] = { {900, 80}, {0, 20}, {700, 100} };
+    play(t, ARRAY_SIZE(t));
+}
+
 void buzzer_beep_ready(void)
 {
     /* 2 音上昇 (準備 OK, 触覚的に「ピポ」) */
