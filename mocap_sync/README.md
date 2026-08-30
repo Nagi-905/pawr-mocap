@@ -63,7 +63,7 @@ IMU のレンジや ODR は `src/LSM6DSV16X.c` の `lsm6dsv16x_init` で設定�
 (既定: ODR 1920 Hz / 加速度 ±8 g / 角速度 ±2000 dps)。
 物理量への換算係数はデータシートの感度値に合わせること。
 
-ビルド手順は [ルートの README](../README.md#ビルド--書き込み-共通) を参照。
+ビルド手順は [ルートの README](../README.md#build-and-flash) を参照。
 
 ---
 
@@ -76,7 +76,7 @@ IMU のレンジや ODR は `src/LSM6DSV16X.c` の `lsm6dsv16x_init` で設定�
 | 起動音 | 電源投入・初期化完了 |
 
 送信するパケットの形式は
-[ルートの README](../README.md#パケットとファイルの形式-共通) を参照。
+[ルートの README](../README.md#packet-and-file-format) を参照。
 
 ---
 

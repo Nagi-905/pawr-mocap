@@ -31,7 +31,7 @@ Nordic nRF52832 (FDK **HY0020**) 上で動作する、BLE 5.4 PAwR モーショ�
 | 電池レンジ [mV] | `BAT_MV_FULL` / `BAT_MV_EMPTY` | 4200 / 3000 | 電池種別に合わせる |
 | 電池測定周期 [秒] | `BATTERY_INTERVAL_SEC` | 60 | — |
 
-ビルド手順は [ルートの README](../README.md#ビルド--書き込み-共通) を参照。
+ビルド手順は [ルートの README](../README.md#build-and-flash) を参照。
 
 ---
 
@@ -67,7 +67,7 @@ Nordic nRF52832 (FDK **HY0020**) 上で動作する、BLE 5.4 PAwR モーショ�
 - `drop` … SD が遅れて捨てたイベント数 (正常なら 0)
 
 IMU の実データは SD の `event_%04u.bin` に入る。形式は
-[ルートの README](../README.md#パケットとファイルの形式-共通) を参照。
+[ルートの README](../README.md#packet-and-file-format) を参照。
 
 ---
 
