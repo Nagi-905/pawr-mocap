@@ -2,6 +2,7 @@
  * CS の SET/CLR タスクアドレスは ppi.c に渡してハードで叩かせる。 */
 
 #include "gpio.h"
+#include "common.h"
 
 #include <nrfx_gpiote.h>
 #include <hal/nrf_gpio.h>
@@ -10,7 +11,7 @@
 #include <zephyr/init.h>
 
 
-#define CS_PIN 5
+#define CS_PIN SPI_CS_PIN
 #define LED_SYNC_NODE   DT_ALIAS(led0)
 #define LED_REC_NODE    DT_ALIAS(led1)
 

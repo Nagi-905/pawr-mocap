@@ -122,20 +122,15 @@
  * --------------------------------------------------------- */
 
 /* 最大 6 ノード。送信タイミングに最も余裕がある値 (余裕 2500us) を上限とする。 */
-_Static_assert(NUM_NODES >= 1 && NUM_NODES <= 6,
-               "NUM_NODES must be 1..6 (timing-margin policy)");
-_Static_assert(SAMPLE_COUNT_PER_EVENT == 5,
-               "SAMPLE_COUNT_PER_EVENT must be 5");
-_Static_assert(SLAVE_PACKET_SIZE == 64,
-               "SLAVE_PACKET_SIZE must be 64");
+_Static_assert(NUM_NODES >= 1 && NUM_NODES <= 6, "NUM_NODES must be 1..6 (timing-margin policy)");
+_Static_assert(SAMPLE_COUNT_PER_EVENT == 5, "SAMPLE_COUNT_PER_EVENT must be 5");
+_Static_assert(SLAVE_PACKET_SIZE == 64, "SLAVE_PACKET_SIZE must be 64");
 
 /* PAwR タイミング収容チェック。SDC は「厳密に <」(マージン) を要求する。
  * 上限ぴったりは実行時に per_adv_set_param が -5 (-EIO) で失敗するため弾く。 */
-_Static_assert(
-    PAWR_RESPONSE_DELAY_US +
-    PAWR_RESPONSE_SLOT_SPACING_US * NUM_NODES
-    < PAWR_SUBEVENT_INTERVAL_US,
-    "PAwR timing overflow: response slots don't fit in subevent interval");
+_Static_assert(PAWR_RESPONSE_DELAY_US + PAWR_RESPONSE_SLOT_SPACING_US * NUM_NODES
+                   < PAWR_SUBEVENT_INTERVAL_US,
+               "PAwR timing overflow: response slots don't fit in subevent interval");
 
 
 /* ---------------------------------------------------------
@@ -153,8 +148,7 @@ typedef struct __attribute__((packed)) {
     int16_t ax, ay, az;      /* Accel raw */
 } imu_sample_t;
 
-_Static_assert(sizeof(imu_sample_t) == IMU_SAMPLE_SIZE,
-               "imu_sample_t size mismatch");
+_Static_assert(sizeof(imu_sample_t) == IMU_SAMPLE_SIZE, "imu_sample_t size mismatch");
 
 typedef struct __attribute__((packed)) {
     uint16_t     event_counter;
@@ -163,8 +157,7 @@ typedef struct __attribute__((packed)) {
     imu_sample_t samples[SAMPLE_COUNT_PER_EVENT];
 } slave_packet_t;
 
-_Static_assert(sizeof(slave_packet_t) == SLAVE_PACKET_SIZE,
-               "slave_packet_t size mismatch");
+_Static_assert(sizeof(slave_packet_t) == SLAVE_PACKET_SIZE, "slave_packet_t size mismatch");
 
 
 /* ============================================================
@@ -204,8 +197,7 @@ typedef struct __attribute__((packed)) {
     uint8_t      reserved[NODE_RESERVED_BYTES];   /* 常に 0 */
 } node_data_t;
 
-_Static_assert(sizeof(node_data_t) == 64,
-               "node_data_t must be 64 B");
+_Static_assert(sizeof(node_data_t) == 64, "node_data_t must be 64 B");
 
 typedef struct __attribute__((packed)) {
     uint16_t    event_counter;      /* 計測開始を 0 とする相対 event 番号 (欠損は飛びで残る) */
@@ -215,7 +207,6 @@ typedef struct __attribute__((packed)) {
 } master_event_t;
 
 #define EVENT_SIZE  sizeof(master_event_t)
-_Static_assert(EVENT_SIZE == 396,
-               "master_event_t must be 396 B");
+_Static_assert(EVENT_SIZE == 396, "master_event_t must be 396 B");
 
 #endif

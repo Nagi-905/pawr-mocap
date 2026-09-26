@@ -49,12 +49,18 @@
  *   参照: spim.c, spi.c */
 #define IMU_SPI_FREQ         8000000U
 
+/* IMU / microSD の SPI ピン。CS は GPIOTE で叩くので nrfx には渡さない。 */
+#define SPI_SCK_PIN          4U
+#define SPI_MOSI_PIN         3U
+#define SPI_MISO_PIN         5U
+#define SPI_CS_PIN           2U
+
 /* ---------------------------------------------------------
- * 電池電圧レンジ [mV]  (デフォルトは 1S LiPo / LIR2032 想定)
+ * 電池電圧レンジ [mV]  (デフォルトは 1S LiPo / LIR2450 想定)
  *
  * 電池種別ごとの目安:
- *   LiPo/Li-ion 1S / LIR2032:  FULL=4200  EMPTY=3000  (default)
- *   CR2032 (一次):              FULL=3000  EMPTY=2000
+ *   LiPo/Li-ion 1S / LIR2450:  FULL=4200  EMPTY=3000  (default)
+ *   CR2450 / CR2032 (一次):     FULL=3000  EMPTY=2000
  *   ML2032 (二次 Mn-Li):        FULL=3100  EMPTY=2500
  *   AA/AAA alkaline x2:         FULL=3200  EMPTY=1800
  *   AA/AAA alkaline x3:         FULL=4800  EMPTY=2700

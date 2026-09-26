@@ -14,10 +14,6 @@
 #include <zephyr/sys/printk.h>
 #include <zephyr/irq.h>
 
-#define SPI_SCK_PIN   2
-#define SPI_MOSI_PIN  3
-#define SPI_MISO_PIN  4
-
 /* 1 sample = LSM6DSV16X から 12B burst read (Gyro XYZ + Accel XYZ)。
  * RX 先頭 1B はアドレス送信中のダミーで、残り 12B が実データ。 */
 #define SPIM_SAMPLE_COUNT   SAMPLE_COUNT_PER_EVENT

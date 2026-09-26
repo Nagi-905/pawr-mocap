@@ -101,7 +101,7 @@
 	pinctrl-0 = <&spi0_default>;
 	pinctrl-1 = <&spi0_sleep>;
 	pinctrl-names = "default", "sleep";
-	cs-gpios = <&gpio0 5 GPIO_ACTIVE_LOW>;
+	cs-gpios = <&gpio0 2 GPIO_ACTIVE_LOW>;
 
 	sdhc0: sdhc@0 {
 		compatible = "zephyr,sdhc-spi-slot";
@@ -148,4 +148,7 @@
 			reg = <0x7a000 DT_SIZE_K(24)>;
 		};
 	};
+};
+&reg {
+	regulator-initial-mode = <NRF5X_REG_MODE_DCDC>;
 };

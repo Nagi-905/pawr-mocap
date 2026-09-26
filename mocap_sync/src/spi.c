@@ -3,6 +3,7 @@
  * CS は gpio.c 側で GPIOTE 経由制御 (nrfx 側は NRFX_SPI_PIN_NOT_USED)。 */
 
 #include "spi.h"
+#include "common.h"
 #include "gpio.h"
 
 #include <zephyr/kernel.h>
@@ -10,10 +11,6 @@
 
 #include <nrfx.h>
 #include <nrfx_spi.h>
-
-#define SPI_SCK_PIN   2
-#define SPI_MOSI_PIN  3
-#define SPI_MISO_PIN  4
 
 static nrfx_spi_t spi = NRFX_SPI_INSTANCE(NRF_SPI0);
 static volatile bool spi_transfer_done;
